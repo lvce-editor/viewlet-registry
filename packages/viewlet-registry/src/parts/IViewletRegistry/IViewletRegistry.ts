@@ -1,15 +1,15 @@
 import type { StateTuple } from '../StateTuple/StateTuple.ts'
 
-export interface WrappedFn {
-  (uid: number, ...args: readonly any[]): Promise<void>
+export interface WrappedFn<Args extends readonly unknown[] = readonly unknown[]> {
+  (uid: number, ...args: Args): Promise<void>
 }
 
-interface WrappedGetter {
-  (uid: number, ...args: readonly any[]): any
+export interface WrappedGetter<Args extends readonly unknown[], Result> {
+  (uid: number, ...args: Args): Result
 }
 
-export interface WrappedLoadContent {
-  (uid: number, ...args: readonly any[]): any
+export interface WrappedLoadContent<Args extends readonly unknown[]> {
+  (uid: number, ...args: Args): Promise<{ readonly error: undefined }>
 }
 
 export interface StateUpdater<T> {
@@ -21,8 +21,8 @@ export interface AsyncCommandContext<T> {
   readonly updateState: (updater: StateUpdater<T>) => Promise<T>
 }
 
-export interface AsyncCommand<T> {
-  (context: AsyncCommandContext<T>, ...args: readonly any[]): Promise<void>
+export interface AsyncCommand<T, Args extends readonly unknown[] = readonly never[]> {
+  (context: AsyncCommandContext<T>, ...args: Args): Promise<void>
 }
 
 interface LoadContentResult<T> {
@@ -30,16 +30,16 @@ interface LoadContentResult<T> {
   readonly state: T
 }
 
-export interface LoadContentFunction<T> {
-  (state: T, ...args: readonly any[]): Promise<LoadContentResult<T>>
+export interface LoadContentFunction<T, Args extends readonly unknown[]> {
+  (state: T, ...args: Args): Promise<LoadContentResult<T>>
 }
 
-interface Getter<T> {
-  (state: T, ...args: readonly any[]): any
+export interface Getter<T, Args extends readonly unknown[], Result> {
+  (state: T, ...args: Args): Result
 }
 
-export interface Fn<T> {
-  (state: T, ...args: readonly any[]): T | Promise<T>
+export interface Fn<T, Args extends readonly unknown[]> {
+  (state: T, ...args: Args): T | Promise<T>
 }
 
 export interface DiffModule<T> {
@@ -51,7 +51,7 @@ export interface RequestRender {
 }
 
 export interface DirectEventCommandMap {
-  readonly 'Viewlet.executeViewletCommand': (uid: number, command: string, ...args: readonly any[]) => Promise<void>
+  readonly 'Viewlet.executeViewletCommand': (uid: number, command: string, ...args: readonly unknown[]) => Promise<void>
 }
 
 export interface IViewletRegistry<T> {
@@ -62,12 +62,12 @@ export interface IViewletRegistry<T> {
   readonly get: (uid: number) => StateTuple<T>
   readonly getCommandIds: () => readonly string[]
   readonly getKeys: () => readonly number[]
-  readonly registerCommands: (commandMap: any) => void
+  readonly registerCommands: (commandMap: Readonly<Record<string, unknown>>) => void
   readonly set: (uid: number, oldState: T, newState: T, scheduledState?: T) => void
-  readonly wrapAsyncCommand: (fn: AsyncCommand<T>) => WrappedFn
-  readonly wrapCommand: (fn: Fn<T>) => WrappedFn
-  readonly wrapGetter: (fn: Getter<T>) => WrappedGetter
-  readonly wrapLoadContent: (fn: LoadContentFunction<T>) => WrappedLoadContent
-  readonly wrapSerialAsyncCommand: (fn: AsyncCommand<T>) => WrappedFn
-  readonly wrapSerialCommand: (fn: Fn<T>) => WrappedFn
+  readonly wrapAsyncCommand: <Args extends readonly unknown[]>(fn: AsyncCommand<T, Args>) => WrappedFn<Args>
+  readonly wrapCommand: <Args extends readonly unknown[]>(fn: Fn<T, Args>) => WrappedFn<Args>
+  readonly wrapGetter: <Args extends readonly unknown[], Result>(fn: Getter<T, Args, Result>) => WrappedGetter<Args, Result>
+  readonly wrapLoadContent: <Args extends readonly unknown[]>(fn: LoadContentFunction<T, Args>) => WrappedLoadContent<Args>
+  readonly wrapSerialAsyncCommand: <Args extends readonly unknown[]>(fn: AsyncCommand<T, Args>) => WrappedFn<Args>
+  readonly wrapSerialCommand: <Args extends readonly unknown[]>(fn: Fn<T, Args>) => WrappedFn<Args>
 }
