@@ -4,11 +4,13 @@ import type {
   DirectEventCommandMap,
   DiffModule,
   Fn,
+  Getter,
   IViewletRegistry,
   LoadContentFunction,
   RequestRender,
   StateUpdater,
   WrappedFn,
+  WrappedGetter,
   WrappedLoadContent,
 } from '../IViewletRegistry/IViewletRegistry.ts'
 import type { StateTuple } from '../StateTuple/StateTuple.ts'
@@ -94,7 +96,7 @@ export const create = <T>(): IViewletRegistry<T> => {
     },
     createDirectEventCommandMap(requestRender: RequestRender): DirectEventCommandMap {
       return {
-        async 'Viewlet.executeViewletCommand'(uid: number, command: string, ...args: readonly any[]): Promise<void> {
+        async 'Viewlet.executeViewletCommand'(uid: number, command: string, ...args: readonly unknown[]): Promise<void> {
           const fn = commandsById[command]
           if (!fn) {
             throw new Error(`Viewlet command not found: ${command}`)
@@ -136,7 +138,7 @@ export const create = <T>(): IViewletRegistry<T> => {
         commandsById[toCommandId(key)] = fn
       }
     },
-    set(uid, oldState: T, newState: T, scheduledState?: T): void {
+    set(uid, oldState: T, newState: T, scheduledState = newState): void {
       const current = states[uid]
       if (!current) {
         instanceIds[uid] = (instanceIds[uid] || 0) + 1
@@ -146,23 +148,20 @@ export const create = <T>(): IViewletRegistry<T> => {
       }
       states[uid] = { newState, oldState, scheduledState: scheduledState ?? newState }
     },
-    wrapAsyncCommand(fn: AsyncCommand<T>): WrappedFn {
-      const wrapped = async (uid: number, ...args: readonly any[]): Promise<void> => {
+    wrapAsyncCommand<Args extends readonly unknown[]>(fn: AsyncCommand<T, Args>): WrappedFn<Args> {
+      const wrapped = async (uid: number, ...args: Args): Promise<void> => {
         const generation = getGeneration(uid)
         const context = createAsyncCommandContext(uid, generation)
         await fn(context, ...args)
       }
       return wrapped
     },
-    wrapCommand(fn: Fn<T>): WrappedFn {
-      const wrapped = async (uid: number, ...args: readonly any[]): Promise<void> => {
+    wrapCommand<Args extends readonly unknown[]>(fn: Fn<T, Args>): WrappedFn<Args> {
+      const wrapped = async (uid: number, ...args: Args): Promise<void> => {
         const generation = getGeneration(uid)
         const { newState, oldState } = states[uid]
         const newerState = await fn(newState, ...args)
-        if (oldState === newerState || newState === newerState) {
-          return
-        }
-        if (!isCurrentGeneration(uid, generation)) {
+        if (oldState === newerState || newState === newerState || !isCurrentGeneration(uid, generation)) {
           return
         }
         const latestOld = states[uid]
@@ -175,25 +174,19 @@ export const create = <T>(): IViewletRegistry<T> => {
       }
       return wrapped
     },
-    wrapGetter(fn: Fn<T>): WrappedFn {
-      const wrapped = (uid: number, ...args: readonly any[]): any => {
+    wrapGetter<Args extends readonly unknown[], Result>(fn: Getter<T, Args, Result>): WrappedGetter<Args, Result> {
+      const wrapped = (uid: number, ...args: Args): Result => {
         const { newState } = states[uid]
         return fn(newState, ...args)
       }
       return wrapped
     },
-    wrapLoadContent(fn: LoadContentFunction<T>): WrappedLoadContent {
-      const wrapped = async (uid: number, ...args: readonly any[]): Promise<any> => {
+    wrapLoadContent<Args extends readonly unknown[]>(fn: LoadContentFunction<T, Args>): WrappedLoadContent<Args> {
+      const wrapped = async (uid: number, ...args: Args): Promise<{ readonly error: undefined }> => {
         const generation = getGeneration(uid)
         const { newState, oldState } = states[uid]
-        const result = await fn(newState, ...args)
-        const { error, state } = result
-        if (oldState === state || newState === state) {
-          return {
-            error,
-          }
-        }
-        if (!isCurrentGeneration(uid, generation)) {
+        const { error, state } = await fn(newState, ...args)
+        if (oldState === state || newState === state || !isCurrentGeneration(uid, generation)) {
           return {
             error,
           }
@@ -211,8 +204,8 @@ export const create = <T>(): IViewletRegistry<T> => {
       }
       return wrapped
     },
-    wrapSerialAsyncCommand(fn: AsyncCommand<T>): WrappedFn {
-      const wrapped = async (uid: number, ...args: readonly any[]): Promise<void> => {
+    wrapSerialAsyncCommand<Args extends readonly unknown[]>(fn: AsyncCommand<T, Args>): WrappedFn<Args> {
+      const wrapped = async (uid: number, ...args: Args): Promise<void> => {
         const instanceId = instanceIds[uid]
         await enqueueCommand(uid, async () => {
           if (!states[uid] || instanceIds[uid] !== instanceId) {
@@ -225,8 +218,8 @@ export const create = <T>(): IViewletRegistry<T> => {
       }
       return wrapped
     },
-    wrapSerialCommand(fn: Fn<T>): WrappedFn {
-      const wrapped = async (uid: number, ...args: readonly any[]): Promise<void> => {
+    wrapSerialCommand<Args extends readonly unknown[]>(fn: Fn<T, Args>): WrappedFn<Args> {
+      const wrapped = async (uid: number, ...args: Args): Promise<void> => {
         const instanceId = instanceIds[uid]
         await enqueueCommand(uid, async () => {
           if (!states[uid] || instanceIds[uid] !== instanceId) {
@@ -235,10 +228,7 @@ export const create = <T>(): IViewletRegistry<T> => {
           const generation = getGeneration(uid)
           const { newState, oldState } = states[uid]
           const newerState = await fn(newState, ...args)
-          if (oldState === newerState || newState === newerState) {
-            return
-          }
-          if (!isCurrentGeneration(uid, generation)) {
+          if (oldState === newerState || newState === newerState || !isCurrentGeneration(uid, generation)) {
             return
           }
           const latestOld = states[uid]
