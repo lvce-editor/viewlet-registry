@@ -26,12 +26,14 @@ export const create = <T>(): IViewletRegistry<T> => {
   const generations: Record<number | string, number> = Object.create(null)
   const states: Record<number | string, StateTuple<T>> = Object.create(null)
   const commandMapRef: Record<string, WrappedFn> = Object.create(null)
-  const commandsById: Record<string, WrappedFn> = Object.create(null)
+  const commandsById: Record<string, WrappedFn | undefined> = Object.create(null)
 
   const getGeneration = (uid: number): number => generations[uid] || 0
 
+  const hasState = (uid: number): boolean => uid in states
+
   const isCurrentGeneration = (uid: number, generation: number): boolean => {
-    return states[uid] !== undefined && getGeneration(uid) === generation
+    return hasState(uid) && getGeneration(uid) === generation
   }
 
   const updateState = (uid: number, generation: number, fallbackState: T, updater: StateUpdater<T>): Promise<T> => {
@@ -139,11 +141,11 @@ export const create = <T>(): IViewletRegistry<T> => {
       }
     },
     set(uid, oldState: T, newState: T, scheduledState = newState): void {
-      const current = states[uid]
-      if (!current) {
+      const isNew = !hasState(uid)
+      if (isNew) {
         instanceIds[uid] = (instanceIds[uid] || 0) + 1
       }
-      if (!current || (oldState === newState && newState !== current.newState)) {
+      if (isNew || (oldState === newState && newState !== states[uid].newState)) {
         generations[uid] = getGeneration(uid) + 1
       }
       states[uid] = { newState, oldState, scheduledState: scheduledState ?? newState }
@@ -208,7 +210,7 @@ export const create = <T>(): IViewletRegistry<T> => {
       const wrapped = async (uid: number, ...args: Args): Promise<void> => {
         const instanceId = instanceIds[uid]
         await enqueueCommand(uid, async () => {
-          if (!states[uid] || instanceIds[uid] !== instanceId) {
+          if (!hasState(uid) || instanceIds[uid] !== instanceId) {
             return
           }
           const generation = getGeneration(uid)
@@ -222,7 +224,7 @@ export const create = <T>(): IViewletRegistry<T> => {
       const wrapped = async (uid: number, ...args: Args): Promise<void> => {
         const instanceId = instanceIds[uid]
         await enqueueCommand(uid, async () => {
-          if (!states[uid] || instanceIds[uid] !== instanceId) {
+          if (!hasState(uid) || instanceIds[uid] !== instanceId) {
             return
           }
           const generation = getGeneration(uid)

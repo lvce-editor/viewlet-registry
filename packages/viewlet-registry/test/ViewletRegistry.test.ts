@@ -49,9 +49,7 @@ test('createDirectEventCommandMap rejects unknown commands', async () => {
   const requestRender = jest.fn(async (_uid: number) => {})
   const directCommandMap = registry.createDirectEventCommandMap(requestRender)
 
-  await expect(directCommandMap['Viewlet.executeViewletCommand'](42, 'missing')).rejects.toThrow(
-    'Viewlet command not found: missing',
-  )
+  await expect(directCommandMap['Viewlet.executeViewletCommand'](42, 'missing')).rejects.toThrow('Viewlet command not found: missing')
   expect(requestRender).not.toHaveBeenCalled()
 })
 
