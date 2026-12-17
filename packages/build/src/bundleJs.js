@@ -23,16 +23,7 @@ const options = {
       objectShorthand: true,
     },
   },
-  external: [
-    '@lvce-editor/ripgrep',
-    '@lvce-editor/rpc',
-    '@lvce-editor/ipc',
-    '@lvce-editor/assert',
-    '@lvce-editor/verror',
-    'electron',
-    'execa',
-    'ws',
-  ],
+  external: ['@lvce-editor/ripgrep', '@lvce-editor/rpc', '@lvce-editor/ipc', '@lvce-editor/assert', '@lvce-editor/verror', 'electron', 'execa', 'ws'],
   plugins: [
     babel({
       babelHelpers: 'bundled',
