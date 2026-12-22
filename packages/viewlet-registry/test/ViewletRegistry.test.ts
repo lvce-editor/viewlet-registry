@@ -66,7 +66,7 @@ test('wrapAsyncCommand should update state', async () => {
 
   await command(1, 42)
 
-  expect(registry.get(1).newState).toEqual({
+  expect(registry.get(1).newState).toStrictEqual({
     count: 42,
     values: [],
   })
@@ -95,7 +95,7 @@ test('wrapAsyncCommand should apply updates to the latest state', async () => {
   continueFirstCommand()
   await firstCommand
 
-  expect(registry.get(1).newState.values).toEqual(['second', 'first'])
+  expect(registry.get(1).newState.values).toStrictEqual(['second', 'first'])
 })
 
 test('wrapAsyncCommand getState should return the latest state', async () => {
@@ -213,7 +213,7 @@ test('wrapSerialCommand should run commands in invocation order', async () => {
   continueFirstCommand()
   await Promise.all([firstCommand, secondCommand])
 
-  expect(registry.get(1).newState.values).toEqual(['first', 'second'])
+  expect(registry.get(1).newState.values).toStrictEqual(['first', 'second'])
 })
 
 test('wrapSerialCommand should continue the queue after a command error', async () => {
@@ -235,7 +235,7 @@ test('wrapSerialCommand should continue the queue after a command error', async 
   await expect(firstCommand).rejects.toThrow('command failed')
   await secondCommand
 
-  expect(registry.get(1).newState.values).toEqual(['second'])
+  expect(registry.get(1).newState.values).toStrictEqual(['second'])
 })
 
 test('wrapSerialCommand should run queued commands against the current view lifecycle', async () => {
@@ -266,7 +266,7 @@ test('wrapSerialCommand should run queued commands against the current view life
   continueFirstCommand()
   await Promise.all([firstCommand, secondCommand])
 
-  expect(registry.get(1).newState).toEqual({
+  expect(registry.get(1).newState).toStrictEqual({
     count: 1,
     values: ['replacement', 'second'],
   })
@@ -295,7 +295,7 @@ test('wrapSerialAsyncCommand should preserve invocation order and the rendered s
   continueFirstCommand()
   await Promise.all([firstCommand, secondCommand])
 
-  expect(registry.get(1)).toEqual({
+  expect(registry.get(1)).toStrictEqual({
     newState: {
       count: 0,
       values: ['first', 'second'],
@@ -378,6 +378,6 @@ test.each([
   await command(1, 'new', false)
   gate.resolve()
   await Promise.all([running, stale])
-  expect(executions).toEqual(['running', 'new'])
+  expect(executions).toStrictEqual(['running', 'new'])
   expect(registry.get(1).newState.count).toBe(1)
 })
